@@ -63,16 +63,29 @@
 
 <main id="ed" class="hidden">
   <div id="top"><button id="back"><svg class="ic"><use href="#i-back"/></svg>Home</button><input id="pname" aria-label="Project name"><span class="sp"></span><button id="undoB" title="Undo (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg></button><button id="redoB" title="Redo (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg></button><button class="cta sm" id="exportB"><svg class="ic"><use href="#i-export"/></svg>Export</button></div>
-  <aside id="left"><div id="tabs">
+  <aside id="left"><button class="sc" aria-label="Close">✕</button><div id="tabs">
     <button data-t="media"><svg class="ic"><use href="#i-image"/></svg>Media</button>
     <button data-t="text"><svg class="ic"><use href="#i-text"/></svg>Text</button>
     <button data-t="fx"><svg class="ic"><use href="#i-sliders"/></svg>Filters</button>
     <button data-t="anim"><svg class="ic"><use href="#i-zap"/></svg>Motion</button>
     <button data-t="cap"><svg class="ic"><use href="#i-cap"/></svg>Captions</button></div><div id="panel"></div></aside>
   <section id="mid"><div id="stage"><canvas id="cv"></canvas></div>
-    <div id="bar"><button id="toStart" title="Start"><svg class="ic"><use href="#i-start"/></svg></button><button id="playB" class="cta" title="Play (Space)"></button><span id="tcur">00:00.00</span><span class="mu">/ <span id="tdur">00:00.00</span></span><span class="sp"></span><button id="zo" title="Zoom out">−</button><span id="zl">100%</span><button id="zi" title="Zoom in">+</button><button id="zf">Fit</button><button class="mt" id="mtab">Properties</button></div></section>
-  <aside id="insp"></aside>
+    <div id="bar"><button id="toStart" title="Start"><svg class="ic"><use href="#i-start"/></svg></button><button id="playB" class="cta" title="Play (Space)"></button><span id="tcur">00:00.00</span><span class="mu">/ <span id="tdur">00:00.00</span></span><span class="sp"></span><button id="zo" title="Zoom out">−</button><span id="zl">100%</span><button id="zi" title="Zoom in">+</button><button id="zf">Fit</button></div></section>
+  <aside id="insp"><button class="sc" aria-label="Close">✕</button><div id="inspIn"></div></aside>
   <section id="tl"><div id="tlbar"><button id="splitB"><svg class="ic"><use href="#i-cut"/></svg>Split</button><button id="dupB"><svg class="ic"><use href="#i-copy"/></svg>Duplicate</button><button id="delB"><svg class="ic"><use href="#i-trash"/></svg>Delete</button><button id="addL"><svg class="ic"><use href="#i-layers"/></svg>Layer</button><span class="sp"></span><span class="mu">Zoom</span><input id="tz" type="range" min="20" max="300" value="80"></div><div id="tlScroll"><div id="tlInner"></div></div></section>
+<nav id="mtools">
+ <button data-mt="media"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
+ <button data-mt="canvas"><svg class="ic"><use href="#i-crop"/></svg>Canvas</button>
+ <button data-mt="text"><svg class="ic"><use href="#i-text"/></svg>Text</button>
+ <button data-mt="cap"><svg class="ic"><use href="#i-cap"/></svg>Captions</button>
+ <button data-mt="fx"><svg class="ic"><use href="#i-sliders"/></svg>Filters</button>
+ <button data-mt="anim"><svg class="ic"><use href="#i-zap"/></svg>Motion</button>
+ <button data-mt="props"><svg class="ic"><use href="#i-image"/></svg>Edit</button>
+ <button data-mt="split"><svg class="ic"><use href="#i-cut"/></svg>Split</button>
+ <button data-mt="dup"><svg class="ic"><use href="#i-copy"/></svg>Copy</button>
+ <button data-mt="del"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+ <button data-mt="layer"><svg class="ic"><use href="#i-layers"/></svg>Layer</button>
+</nav>
 </main>
 
 <div id="modal" class="hidden"><div id="mbody"></div></div><div id="toast"></div>

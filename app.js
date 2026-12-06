@@ -10,7 +10,7 @@ let P=null,AC,EXPDEST,EXP=null,tt;
 const S={t:0,playing:false,sel:null,pps:80,zoom:1,url:{},els:{},undo:[],redo:[],tab:'media',dirty:1,last:'',pt0:0,pb:0,auto:false};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)};
 
-const RATIOS={'9:16':[1080,1920],'16:9':[1920,1080],'1:1':[1080,1080],'4:5':[1080,1350]};
+const RATIOS={'9:16':[1080,1920],'16:9':[1920,1080],'1:1':[1080,1080],'4:5':[1080,1350],'3:4':[1080,1440],'4:3':[1440,1080]};
 const FONTS=['Montserrat','Poppins','Arial Black','Arial','Impact','Segoe UI','Bahnschrift','Verdana','Tahoma','Trebuchet MS','Georgia','Times New Roman','Courier New','Comic Sans MS','Noto Nastaliq Urdu','Jameel Noori Nastaleeq'];
 const ANIMS=[['none','None'],['fade','Fade'],['zoom','Zoom in'],['zoomout','Zoom out'],['left','Slide left'],['right','Slide right'],['up','Slide up'],['down','Slide down'],['pop','Pop']];
 const MOTIONS=[['none','None'],['zin','Slow zoom in'],['zout','Slow zoom out'],['pl','Pan left'],['pr','Pan right'],['pulse','Pulse'],['shake','Shake']];
@@ -94,7 +94,7 @@ function place(cl){let from=0;
 function addMedia(id,quiet){const m=getM(id);if(!m)return;const d=m.type==='image'?5:m.dur;
  const cl=baseClip({type:m.type,mediaId:id,start:S.t,dur:d});place(cl);S.sel=cl.id;if(!quiet){commit();renderTL();buildInsp()}S.dirty=1}
 function addText(k){const {an,...pr}=TEXTP[k];const cl=baseClip({type:'text',start:S.t,dur:3,tx:{...TXD,...pr}});if(an)cl.ain={t:an,d:.4};place(cl);S.sel=cl.id;commit();renderTL();buildInsp();S.dirty=1}
-function select(id){S.sel=id;renderTL();buildInsp();S.dirty=1;if(id&&NARROW())$('#ed').classList.add('mp')}
+function select(id){S.sel=id;renderTL();buildInsp();S.dirty=1;}
 function commit(){const s=snap();if(s===S.last)return;S.undo.push(S.last);if(S.undo.length>60)S.undo.shift();S.redo=[];S.last=s;saveSoon();updUI()}
 function restore(s){P=JSON.parse(s);S.last=s;if(!selClip())S.sel=null;renderAll();S.dirty=1;saveSoon()}
 const undo=()=>{if(S.undo.length){S.redo.push(S.last);restore(S.undo.pop())}},redo=()=>{if(S.redo.length){S.undo.push(S.last);restore(S.redo.pop())}};
@@ -108,7 +108,7 @@ function fillClip(mode){const cl=selClip(),m=cl&&getM(cl.mediaId);if(!m||!m.w)re
 
 /* ---------- media elements ---------- */
 function el(cl){let e=S.els[cl.id];if(e)return e;const url=S.url[cl.mediaId];if(!url)return null;
- if(cl.type==='image'){e=new Image();e.crossOrigin='anonymous';e.src=url}
+ if(cl.type==='image'){e=new Image();e.crossOrigin='anonymous';e.onload=()=>S.dirty=1;e.src=url}
  else{e=document.createElement(cl.type);e.crossOrigin='anonymous';e.preload='auto';e.playsInline=true;e.src=url;
   const a=ensureAC(),src=a.createMediaElementSource(e),g=a.createGain();src.connect(g);g.connect(a.destination);g.connect(EXPDEST);e._g=g;
   e.addEventListener('seeked',()=>S.dirty=1);e.addEventListener('loadeddata',()=>S.dirty=1)}
@@ -226,15 +226,15 @@ function renderPanel(){const p=$('#panel');$$('#tabs button').forEach(b=>b.class
  p.innerHTML=h}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.t;renderPanel()}};
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(b.id==='imp')$('#fileIn').click();else if(d.m)addMedia(d.m);else if(d.tp)addText(d.tp);
+ if(b.id==='imp')$('#fileIn').click();else if(d.m){addMedia(d.m);if(NARROW())sheet(null)}else if(d.tp){addText(d.tp);if(NARROW())sheet('i')}
  else if(d.fx){const c=selClip();if(!c||(c.type!=='video'&&c.type!=='image'&&c.type!=='text'))return toast('Select a video or photo first');c.fx={...FXD,...FILTERS[d.fx]};commit();buildInsp();S.dirty=1}
  else if(d.an){const c=selClip();if(!c)return toast('Select a clip first');const[k,v]=d.an.split(':');if(k==='mo')c.mo=v;else c[k].t=v;commit();buildInsp();S.dirty=1}
  else if(b.id==='gen')genCaptions();else if(b.id==='impFont')$('#fontIn').click()});
 $('#fontIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const n=f.name.replace(/\.[^.]+$/,'');try{const ff=new FontFace(n,await f.arrayBuffer());await ff.load();document.fonts.add(ff);FONTS.unshift(n);const c=selClip();if(c&&c.type==='text'){c.tx.font=n;commit()}buildInsp();S.dirty=1;toast('Font added: '+n+' (re-import after restarting the app)')}catch(x){toast('Could not load that font')}};
 
 /* ---------- inspector ---------- */
-function buildInsp(){const cl=selClip(),box=$('#insp');
- if(!cl){box.innerHTML=`<h4>Project</h4><label class="f"><b>Canvas</b></label><div class="seg" id="pr">${Object.keys(RATIOS).map(r=>`<button data-r="${r}" class="${RATIOS[r][0]===P.w&&RATIOS[r][1]===P.h?'on':''}">${r}</button>`).join('')}</div><label class="f"><b>Background colour</b><input type="color" data-p="bg" value="${P.bg||'#000000'}"></label><label class="f"><b>Frame rate</b><select data-p="fps">${[24,30,60].map(f=>`<option ${f===P.fps?'selected':''}>${f}`).join('')}</select></label><p class="hint">Tap a clip on the preview or the timeline to edit it. Drag to move, drag the dot to resize. Shift + scroll resizes, Ctrl + scroll zooms the player.</p>`;return}
+function buildInsp(){const cl=selClip(),box=$('#inspIn');
+ if(!cl){box.innerHTML=`<h4>Canvas (player shape)</h4><div class="seg" id="pr">${Object.keys(RATIOS).map(r=>`<button data-r="${r}" class="${RATIOS[r][0]===P.w&&RATIOS[r][1]===P.h?'on':''}">${r}</button>`).join('')}<button data-r="orig">Original</button></div><label class="f"><b>Background colour</b><input type="color" data-p="bg" value="${P.bg||'#000000'}"></label><label class="f"><b>Frame rate</b><select data-p="fps">${[24,30,60].map(f=>`<option ${f===P.fps?'selected':''}>${f}`).join('')}</select></label><p class="hint">Pick a canvas shape: videos of any size fit inside it. Select a clip and use Fit or Fill to change how it sits. Tap a clip on the preview or timeline to edit it. Drag to move and drag the yellow dot to resize.</p>`;return}
  const R=(l,k,mn,mx,st,u='')=>{const v=get(cl,k);return`<label class="f"><b>${l}</b><output>${rd(v)}${u}</output><input type="range" data-k="${k}" data-u="${u}" min="${mn}" max="${mx}" step="${st}" value="${v}"></label>`};
  const N=(l,k)=>`<label class="f"><b>${l}</b><input type="number" step="0.1" min="0" data-k="${k}" value="${rd(get(cl,k))}"></label>`;
  const C=(l,k)=>`<label class="f"><b>${l}</b><input type="color" data-k="${k}" value="${get(cl,k)}"></label>`;
@@ -255,7 +255,7 @@ $('#insp').addEventListener('input',e=>{const t=e.target,cl=selClip();if(t.datas
 $('#insp').addEventListener('change',e=>{const t=e.target;if(t.dataset.p){commit();return}const k=t.dataset.k;if(!k)return;commit();if(k==='start'||k==='dur'||k==='tx.s')renderTL();if(t.tagName==='SELECT')buildInsp()});
 $('#insp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(a==='split')split();else if(a==='dup')dupe();else if(a==='del')del();else if(a==='fit'||a==='fill')fillClip(a);
- else if(b.dataset.r){const[w,h]=RATIOS[b.dataset.r];P.w=w;P.h=h;commit();sizeCanvas();buildInsp()}});
+ else if(b.dataset.r){let w,h;if(b.dataset.r==='orig'){const c=allClips().find(c=>c.type==='video'||c.type==='image'),m=c&&getM(c.mediaId);if(!m||!m.w)return toast('Add a video or photo first');const r=m.w/m.h;if(r<1){w=1080;h=Math.round(1080/r/2)*2}else{h=1080;w=Math.round(1080*r/2)*2}}else[w,h]=RATIOS[b.dataset.r];P.w=w;P.h=h;commit();sizeCanvas();buildInsp()}});
 
 /* ---------- captions (Whisper in the browser) ---------- */
 async function genCaptions(){const st=t=>$('#cst').textContent=t,bar=p=>$('#cbar').style.width=p+'%';
@@ -308,7 +308,14 @@ $('#pname').oninput=e=>{P.name=e.target.value};$('#pname').onchange=()=>commit()
 $('#undoB').onclick=undo;$('#redoB').onclick=redo;$('#exportB').onclick=exportDlg;
 $('#playB').onclick=()=>play();$('#toStart').onclick=()=>seek(0);
 $('#zi').onclick=()=>setZoom(S.zoom*1.25);$('#zo').onclick=()=>setZoom(S.zoom/1.25);$('#zf').onclick=()=>setZoom(1);
-$('#mtab').onclick=()=>$('#ed').classList.toggle('mp');
+function sheet(w){const e=$('#ed');e.classList.toggle('sl',w==='l');e.classList.toggle('si',w==='i')}
+$$('.sc').forEach(b=>b.onclick=()=>sheet(null));
+$('#mtools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.mt;
+ if(['media','text','fx','anim','cap'].includes(k)){S.tab=k;renderPanel();sheet('l')}
+ else if(k==='canvas'){S.sel=null;renderTL();buildInsp();S.dirty=1;sheet('i')}
+ else if(k==='props'){if(!selClip())return toast('Tap a clip on the timeline first');buildInsp();sheet('i')}
+ else if(k==='split')split();else if(k==='dup')dupe();else if(k==='del')del();
+ else if(k==='layer'){P.tracks.push({id:uid(),clips:[]});commit();renderTL();toast('New layer added')}});
 addEventListener('keydown',e=>{if(!P||$('#ed').classList.contains('hidden')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&e.target.type!=='range')return;
  const k=e.key.toLowerCase();
  if(k===' '){e.preventDefault();play()}else if(k==='s'&&!e.ctrlKey)split();else if(k==='delete'||k==='backspace')del();
