@@ -17,10 +17,21 @@ jobs:
           echo '{"appId":"studio.awais.aasreels","appName":"AAS REELS EDITOR","webDir":"www"}' > capacitor.config.json
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - run: npm install
       - run: npx cap add android
+      - name: Set AAS icon
+        run: |
+          sudo apt-get install -y imagemagick
+          cd android/app/src/main/res
+          rm -f mipmap-anydpi-v26/ic_launcher.xml mipmap-anydpi-v26/ic_launcher_round.xml
+          for s in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $s
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert "$GITHUB_WORKSPACE/icon-512.png" -resize ${2}x${2} mipmap-$1/$n.png
+            done
+          done
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
