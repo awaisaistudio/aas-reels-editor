@@ -17,8 +17,8 @@ const MOTIONS=[['none','None'],['zin','Slow zoom in'],['zout','Slow zoom out'],[
 ['400 20px Poppins','700 20px Poppins','800 20px Montserrat'].forEach(f=>document.fonts.load(f));
 const FXD={br:100,co:100,sa:100,bl:0,gr:0,se:0,hu:0};
 const FILTERS={Normal:{},Vivid:{sa:140,co:110},'B&W':{gr:100,co:110},Sepia:{se:80},Warm:{se:30,sa:120,br:105},Cool:{hu:-20,sa:110},Faded:{co:80,br:110,sa:80},Dramatic:{co:140,br:90,sa:110},Soft:{bl:1.5,br:108},Vintage:{se:50,co:90,sa:80}};
-const TXD={s:'Your text',font:'Arial Black',size:90,fill:'#ffffff',stroke:'#000000',sw:0,sh:true,bg:'#000000',bo:0,b:false,i:false,al:'center',w:.86,bs:'round',bp:1};
-const TEXTP={Title:{sw:7,b:true,size:100},'Yellow pop':{fill:'#FFD60A',sw:9,b:true,size:100,an:'pop'},Neon:{fill:'#7DF9FF',stroke:'#0044ff',sw:5,b:true},Boxed:{bo:.8,b:true,size:70},Subtitle:{font:'Poppins',size:56,bg:'#000000',bo:.55,b:true},Banner:{bg:'#E11D48',bo:1,b:true,size:64},Soft:{font:'Georgia',i:true,size:72,sw:0}};
+const TXD={s:'Your text',font:'Poppins',size:80,fill:'#ffffff',stroke:'#000000',sw:0,sh:false,bg:'#000000',bo:0,b:false,i:false,al:'center',w:.86,bs:'round',bp:1};
+const TEXTP={Plain:{},Title:{sw:7,b:true,size:100,sh:true,font:'Arial Black'},'Yellow pop':{fill:'#FFD60A',sw:9,b:true,size:100,an:'pop',sh:true,font:'Arial Black'},Neon:{fill:'#7DF9FF',stroke:'#0044ff',sw:5,b:true,sh:true},Boxed:{bo:.8,b:true,size:70},Subtitle:{font:'Poppins',size:56,bg:'#000000',bo:.55,b:true},Banner:{bg:'#E11D48',bo:1,b:true,size:64},Soft:{font:'Georgia',i:true,size:72,sw:0}};
 const CAPS={Classic:{fill:'#ffffff',sw:8,bo:0},Yellow:{fill:'#FFD60A',sw:9,bo:0,an:'pop'},Box:{fill:'#ffffff',sw:0,bo:.75},Neon:{fill:'#7DF9FF',stroke:'#0044ff',sw:5,bo:0}};
 
 /* ---------- storage ---------- */
@@ -50,8 +50,8 @@ $('#home').addEventListener('click',async e=>{const d=e.target.closest('[data-de
  const t=e.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;newDlg();return}
  if(e.target.closest('#newBtn')){S.tab='media';newDlg()}if(e.target.closest('#impBtn'))$('#startIn').click()});
 $('#startIn').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)newDlg(f)};
-function modal(h,mount){$('#mbody').innerHTML=h;$('#modal').classList.remove('hidden');mount&&mount()}
-const closeModal=()=>$('#modal').classList.add('hidden');
+function modal(h,mount){$('#mbody').className='';$('#mbody').innerHTML=h;$('#modal').classList.remove('hidden');mount&&mount()}
+const closeModal=()=>{$('#modal').classList.add('hidden');$('#mbody').className=''};
 function newDlg(files){let ratio='9:16';
  modal(`<h3>New project</h3><label class="f"><b>Name</b><input id="npn" value="Reel ${new Date().toLocaleDateString()}"></label><b class="mu">Canvas</b><div class="seg" id="npr">${Object.keys(RATIOS).map(r=>`<button data-r="${r}" class="${r===ratio?'on':''}">${r}</button>`).join('')}</div><label class="f"><b>Frame rate</b><select id="npf"><option>24<option selected>30<option>60</select></label><div class="row2"><button id="npx">Cancel</button><button class="cta" id="npg">Create</button></div>`,()=>{
   $('#npr').onclick=e=>{const b=e.target.closest('button');if(!b)return;ratio=b.dataset.r;$$('#npr button').forEach(x=>x.classList.toggle('on',x===b))};
@@ -86,10 +86,11 @@ const allClips=()=>P.tracks.flatMap(t=>t.clips);
 const findClip=id=>allClips().find(c=>c.id===id);
 const selClip=()=>P&&S.sel?findClip(S.sel)||null:null;
 const trackOf=id=>P.tracks.findIndex(t=>t.clips.some(c=>c.id===id));
+const locked=ti=>!!(P.tracks[ti]&&P.tracks[ti].locked);
 const free=(ti,s,d,id)=>P.tracks[ti].clips.every(c=>c.id===id||s>=c.start+c.dur-1e-6||s+d<=c.start+1e-6);
 function place(cl){let from=0;
  if(cl.type==='text'){P.tracks.forEach((t,i)=>{if(t.clips.some(c=>c.type==='video'||c.type==='image'))from=i+1})}
- let ti=-1;for(let i=from;i<P.tracks.length;i++)if(free(i,cl.start,cl.dur,cl.id)){ti=i;break}
+ let ti=-1;for(let i=from;i<P.tracks.length;i++)if(free(i,cl.start,cl.dur,cl.id)&&!locked(i)){ti=i;break}
  if(ti<0){P.tracks.push({id:uid(),clips:[]});ti=P.tracks.length-1}P.tracks[ti].clips.push(cl)}
 function addMedia(id,quiet){const m=getM(id);if(!m)return;const d=m.type==='image'?5:m.dur;
  const cl=baseClip({type:m.type,mediaId:id,start:S.t,dur:d});place(cl);S.sel=cl.id;if(!quiet){commit();renderTL();buildInsp()}S.dirty=1}
@@ -98,7 +99,7 @@ function select(id){S.sel=id;renderTL();buildInsp();S.dirty=1;}
 function commit(){const s=snap();if(s===S.last)return;S.undo.push(S.last);if(S.undo.length>60)S.undo.shift();S.redo=[];S.last=s;saveSoon();updUI()}
 function restore(s){P=JSON.parse(s);S.last=s;if(!selClip())S.sel=null;renderAll();S.dirty=1;saveSoon()}
 const undo=()=>{if(S.undo.length){S.redo.push(S.last);restore(S.undo.pop())}},redo=()=>{if(S.redo.length){S.undo.push(S.last);restore(S.redo.pop())}};
-function split(){let cl=selClip();if(!cl)cl=allClips().filter(c=>c.type!=='audio'&&S.t>c.start&&S.t<c.start+c.dur).pop();
+function split(){let cl=selClip();if(!cl)cl=P.tracks.flatMap(t=>t.locked?[]:t.clips).filter(c=>c.type!=='audio'&&S.t>c.start&&S.t<c.start+c.dur).pop();
  if(!cl||S.t<=cl.start+.05||S.t>=cl.start+cl.dur-.05)return toast('Move the playhead inside a clip to split it');
  const a=JSON.parse(JSON.stringify(cl));a.id=uid();const d=S.t-cl.start;a.start=S.t;a.dur=cl.dur-d;a.in=cl.in+d*cl.speed;cl.dur=d;
  P.tracks[trackOf(cl.id)].clips.push(a);S.sel=a.id;commit();renderTL();buildInsp();S.dirty=1}
@@ -106,6 +107,13 @@ function removeMedia(id){const m=getM(id);if(!m)return;const n=allClips().filter
  if(!confirm('Remove "'+m.name+'" from this project?'+(n?'\nIts '+n+' clip(s) on the timeline will be removed too.':'')))return;
  P.tracks.forEach(t=>t.clips=t.clips.filter(c=>c.mediaId!==id));P.media=P.media.filter(x=>x.id!==id);if(S.sel&&!selClip())S.sel=null;
  commit();renderPanel();renderTL();buildInsp();S.dirty=1}
+function placePen(){const pen=$('#pen'),cl=selClip();
+ if(!cl||cl.type!=='text'||!cl._b||!inR(cl)||!$('#modal').classList.contains('hidden')){pen.classList.add('hidden');return}
+ const rc=$('#cv').getBoundingClientRect(),b=cl._b;let x=rc.left+(b.x+b.w/2)*rc.width+6,y=rc.top+(b.y-b.h/2)*rc.height-44;
+ x=clamp(x,8,innerWidth-46);y=clamp(y,56,innerHeight-70);pen.style.left=x+'px';pen.style.top=y+'px';pen.classList.remove('hidden')}
+function textEdit(){const cl=selClip();if(!cl||cl.type!=='text')return;
+ modal(`<h3>Edit text</h3><textarea id="etx" rows="4" style="font-size:16px">${esc(cl.tx.s)}</textarea><div class="row2"><button class="cta" id="edn">Done</button></div>`,()=>{const t=$('#etx');setTimeout(()=>{t.focus();t.select()},50);t.oninput=()=>{cl.tx.s=t.value||' ';S.dirty=1};$('#edn').onclick=()=>{closeModal();commit();renderTL();buildInsp();S.dirty=1}})}
+$('#pen').onclick=textEdit;$('#cv').addEventListener('dblclick',e=>{if(!P)return;const[px,py]=cvp(e),c=hit(px,py);if(c&&c.type==='text'){if(c.id!==S.sel)select(c.id);textEdit()}});
 function dupe(){const cl=selClip();if(!cl)return;const a=JSON.parse(JSON.stringify(cl));a.id=uid();a.start=cl.start+cl.dur;place(a);S.sel=a.id;commit();renderTL();buildInsp();S.dirty=1}
 function del(){const cl=selClip();if(!cl)return;const t=P.tracks[trackOf(cl.id)];t.clips=t.clips.filter(c=>c!==cl);const e=S.els[cl.id];if(e){try{e.pause()}catch(x){}}S.sel=null;commit();renderTL();buildInsp();S.dirty=1}
 function fillClip(mode){const cl=selClip(),m=cl&&getM(cl.mediaId);if(!m||!m.w)return;const cr=cl.crop,w=m.w*(1-cr.l-cr.r),h=m.h*(1-cr.t-cr.b),a=P.w/w,b=P.h/h;cl.scale=mode==='fill'?Math.max(a,b)/Math.min(a,b):1;cl.x=cl.y=.5;commit();buildInsp();S.dirty=1}
@@ -134,9 +142,9 @@ function anim(cl,lt){const A={a:1,s:1,dx:0,dy:0,r:0},ease=p=>1-Math.pow(1-p,3);
  const u=lt/cl.dur;switch(cl.mo){case'zin':A.s*=1+.25*u;break;case'zout':A.s*=1.25-.25*u;break;case'pl':A.dx+=.06-.12*u;break;case'pr':A.dx-=.06-.12*u;break;case'pulse':A.s*=1+.04*Math.sin(lt*7);break;case'shake':A.dx+=.006*Math.sin(lt*45);A.dy+=.006*Math.cos(lt*37)}
  return A}
 function wrap(c,s,mw){const out=[];s.split('\n').forEach(p=>{let ln='';p.split(' ').forEach(w=>{const t=ln?ln+' '+w:w;if(c.measureText(t).width>mw&&ln){out.push(ln);ln=w}else ln=t});out.push(ln)});return out}
-function draw(c,W,H,t,prev){c.save();c.globalAlpha=1;c.filter='none';c.fillStyle=P.bg||'#000';c.fillRect(0,0,W,H);const k=W/P.w;
- P.tracks.forEach(tr=>tr.clips.forEach(cl=>{if(cl.type!=='audio'&&t>=cl.start&&t<cl.start+cl.dur)drawClip(c,W,H,k,cl,t,prev)}));c.restore()}
-function drawClip(c,W,H,k,cl,t,prev){const lt=t-cl.start,A=anim(cl,lt),sc=cl.scale*A.s;let bw=0,bh=0;
+function draw(c,W,H,t,prev,still){c.save();c.globalAlpha=1;c.filter='none';c.fillStyle=P.bg||'#000';c.fillRect(0,0,W,H);const k=W/P.w;
+ P.tracks.forEach(tr=>tr.clips.forEach(cl=>{if(cl.type!=='audio'&&t>=cl.start&&t<cl.start+cl.dur)drawClip(c,W,H,k,cl,t,prev,still)}));c.restore()}
+function drawClip(c,W,H,k,cl,t,prev,still){const lt=t-cl.start,A=still?{a:1,s:1,dx:0,dy:0,r:0}:anim(cl,lt),sc=cl.scale*A.s;let bw=0,bh=0;
  c.save();c.translate((cl.x+A.dx)*W,(cl.y+A.dy)*H);c.rotate((cl.rot+A.r)*Math.PI/180);c.globalAlpha=clamp(cl.op*A.a,0,1);
  const f=cl.fx;if(f.br!==100||f.co!==100||f.sa!==100||f.bl||f.gr||f.se||f.hu)c.filter=`brightness(${f.br}%) contrast(${f.co}%) saturate(${f.sa}%) blur(${f.bl*k}px) grayscale(${f.gr}%) sepia(${f.se}%) hue-rotate(${f.hu}deg)`;
  if(cl.type==='text'){const T=cl.tx,px=T.size*k,pad=px*.28*(T.bp||1);c.scale(sc,sc);
@@ -168,8 +176,8 @@ function overlay(c,W,H){const cl=selClip();if(!cl||!cl._b||cl.type==='audio'||S.
 function loop(ts){requestAnimationFrame(loop);if(!P||$('#ed').classList.contains('hidden'))return;
  if(S.playing){S.t=S.pb+(ts-S.pt0)/1000;if(S.t>=dur()){S.t=dur();S.playing=false;updUI()}syncMedia(S.t,S.playing);S.dirty=1}
  else if(S.dirty)syncMedia(S.t,false);
- if(S.dirty){const cv=$('#cv'),c=cv.getContext('2d');draw(c,cv.width,cv.height,S.t,true);overlay(c,cv.width,cv.height);updPH();$('#tcur').textContent=fmt(S.t);S.dirty=0}
- if(EXP){draw(EXP.ctx,EXP.W,EXP.H,S.t,false);const x=$('#xp');if(x)x.style.width=Math.min(100,S.t/Math.max(.1,dur())*100)+'%';if(!S.playing&&!EXP.fin){EXP.fin=1;EXP.done()}}}
+ if(S.dirty){const cv=$('#cv'),c=cv.getContext('2d');draw(c,cv.width,cv.height,S.t,true,!S.playing);overlay(c,cv.width,cv.height);placePen();updPH();$('#tcur').textContent=fmt(S.t);S.dirty=0}
+ if(EXP){draw(EXP.ctx,EXP.W,EXP.H,S.t,false,false);xProgress(Math.min(99,S.t/Math.max(.1,dur())*100));if(!S.playing&&!EXP.fin){EXP.fin=1;EXP.done()}}}
 requestAnimationFrame(loop);
 function play(on){if(!P)return;if(on===undefined)on=!S.playing;if(on&&!dur())return;ensureAC();AC.resume();if(on&&S.t>=dur()-.02)S.t=0;S.playing=on;S.pb=S.t;S.pt0=performance.now();if(!on)syncMedia(S.t,false);updUI();S.dirty=1}
 function seek(t){S.t=clamp(t,0,Math.max(dur(),0));S.pb=S.t;S.pt0=performance.now();S.dirty=1}
@@ -182,7 +190,7 @@ const setZoom=z=>{S.zoom=clamp(z,.25,8);sizeCanvas()};
 /* ---------- canvas interaction ---------- */
 const cvp=e=>{const r=$('#cv').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
 const inR=c=>S.t>=c.start&&S.t<c.start+c.dur;
-function hit(px,py){const ar=P.w/P.h;for(let i=P.tracks.length-1;i>=0;i--){const cs=P.tracks[i].clips;for(let j=cs.length-1;j>=0;j--){const c=cs[j];if(!c._b||c.type==='audio'||!inR(c))continue;
+function hit(px,py){const ar=P.w/P.h;for(let i=P.tracks.length-1;i>=0;i--){const cs=P.tracks[i].clips;for(let j=cs.length-1;j>=0;j--){const c=cs[j];if(!c._b||c.type==='audio'||!inR(c)||P.tracks[i].locked)continue;
  const b=c._b,dx=(px-b.x)*ar,dy=py-b.y,co=Math.cos(b.r),si=Math.sin(b.r),lx=dx*co+dy*si,ly=-dx*si+dy*co;if(Math.abs(lx)<=b.w*ar/2&&Math.abs(ly)<=b.h/2)return c}}return null}
 $('#cv').addEventListener('pointerdown',e=>{if(!P)return;const[px,py]=cvp(e),ar=P.w/P.h,cl=selClip();let mode=null,tg=null;
  if(cl&&cl._b&&inR(cl)){const b=cl._b,w=b.w*ar,h=b.h,co=Math.cos(b.r),si=Math.sin(b.r),hx=b.x*ar+(w/2*co-h/2*si),hy=b.y+(w/2*si+h/2*co);const dc=Math.hypot(px*ar-hx,py-hy);let ds=9;if(cl.type==='text')for(const sx of[-1,1])ds=Math.min(ds,Math.hypot(px*ar-(b.x*ar+sx*w/2*co),py-(b.y+sx*w/2*si)));if(ds<.04&&ds<=dc){mode='w';tg=cl}else if(dc<.04){mode='s';tg=cl}}
@@ -198,25 +206,26 @@ const LW=56,lbl=c=>c.type==='text'?c.tx.s.replace(/\n/g,' '):(getM(c.mediaId)||{
 function renderTL(){const sc=$('#tlScroll'),n=P.tracks.length,D=Math.max(dur()+8,(sc.clientWidth-LW)/S.pps),W=Math.ceil(D*S.pps);
  const st=[.5,1,2,5,10,15,30,60,120].find(s=>s*S.pps>=70)||120;let h=`<div id="ruler" style="width:${LW+W}px">`;
  for(let t=0;t<=D;t+=st)h+=`<i style="left:${LW+t*S.pps}px"><b>${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}${t%1?'.5':''}</b></i>`;h+='</div>';
- for(let i=n-1;i>=0;i--){h+=`<div class="row" data-ti="${i}" style="width:${LW+W}px"><span class="lab">Layer ${i+1}</span>`;
+ for(let i=n-1;i>=0;i--){h+=`<div class="row" data-ti="${i}" style="width:${LW+W}px"><span class="lab"><button class="lk${P.tracks[i].locked?' on':''}" data-ti="${i}" title="${P.tracks[i].locked?'Unlock layer':'Lock layer'}" aria-label="Lock layer ${i+1}"><svg class="ic"><use href="#i-${P.tracks[i].locked?'lock':'unlock'}"/></svg></button><i>${i+1}</i></span>`;
   P.tracks[i].clips.forEach(c=>{const m=getM(c.mediaId),bg=c.type==='video'&&m&&m.thumb?`background-image:url(${m.thumb});`:'';
-   h+=`<div class="clip ${c.type}${c.id===S.sel?' sel':''}" data-id="${c.id}" style="${bg}left:${LW+c.start*S.pps}px;width:${Math.max(8,c.dur*S.pps)}px"><span>${esc(lbl(c))}</span><u class="hl"></u><u class="hr"></u></div>`});h+='</div>'}
+   h+=`<div class="clip ${c.type}${c.id===S.sel?' sel':''}${P.tracks[i].locked?' lockd':''}" data-id="${c.id}" style="${bg}left:${LW+c.start*S.pps}px;width:${Math.max(8,c.dur*S.pps)}px"><span>${esc(lbl(c))}</span><u class="hl"></u><u class="hr"></u></div>`});h+='</div>'}
  $('#tlInner').innerHTML=h+'<div id="ph"></div>';updPH()}
 function updPH(){const ph=$('#ph');if(!ph)return;const x=LW+S.t*S.pps;ph.style.left=x+'px';const sc=$('#tlScroll');if(S.playing&&(x>sc.scrollLeft+sc.clientWidth-40||x<sc.scrollLeft+LW))sc.scrollLeft=x-LW-80}
 function seekDrag(e){const inner=$('#tlInner'),f=ev=>{seek((ev.clientX-inner.getBoundingClientRect().left-LW)/S.pps)};f(e);const up=()=>{removeEventListener('pointermove',f);removeEventListener('pointerup',up)};addEventListener('pointermove',f);addEventListener('pointerup',up)}
-$('#tlInner').addEventListener('pointerdown',e=>{if(e.target.closest('#edgeBtn'))return;const eb=$('#edgeBtn');if(eb)eb.remove();const ce=e.target.closest('.clip');
+$('#tlInner').addEventListener('pointerdown',e=>{if(e.target.closest('#edgeBtn'))return;const eb=$('#edgeBtn');if(eb)eb.remove();const lk=e.target.closest('.lk');if(lk){toggleLock(+lk.dataset.ti);return}const ce=e.target.closest('.clip');
  if(!ce){if(e.target.closest('.lab'))return;if(!e.target.closest('#ruler')&&S.sel){S.sel=null;buildInsp();renderTL()}seekDrag(e);return}
- const cl=findClip(ce.dataset.id);if(cl.id!==S.sel)select(cl.id);
+ const cl=findClip(ce.dataset.id);if(locked(trackOf(cl.id))){toast('This layer is locked. Tap its lock icon to edit it.');seekDrag(e);return}if(cl.id!==S.sel)select(cl.id);
  const mode=e.target.classList.contains('hl')?'l':e.target.classList.contains('hr')?'r':'m',o={start:cl.start,dur:cl.dur,in:cl.in},x0=e.clientX,y0=e.clientY,av=cl.type==='video'||cl.type==='audio';let moved=0;
  const snapT=(s,d)=>{const cs=[S.t];allClips().forEach(c=>{if(c!==cl){cs.push(c.start,c.start+c.dur)}});for(const c of cs){if(Math.abs(c-s)*S.pps<8)return c;if(Math.abs(c-(s+d))*S.pps<8)return c-d}return s};
  const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;const d=(ev.clientX-x0)/S.pps;moved=1;const cur=trackOf(cl.id);
-  if(mode==='m'){const s=Math.max(0,snapT(o.start+d,cl.dur));let ti=cur;const row=[...document.querySelectorAll('.row')].find(r=>{const b=r.getBoundingClientRect();return ev.clientY>=b.top&&ev.clientY<b.bottom});if(row)ti=+row.dataset.ti;
+  if(mode==='m'){const s=Math.max(0,snapT(o.start+d,cl.dur));let ti=cur;const row=[...document.querySelectorAll('.row')].find(r=>{const b=r.getBoundingClientRect();return ev.clientY>=b.top&&ev.clientY<b.bottom});if(row)ti=+row.dataset.ti;if(locked(ti))ti=cur;
    if(free(ti,s,cl.dur,cl.id)){cl.start=s;if(ti!==cur){P.tracks[cur].clips=P.tracks[cur].clips.filter(c=>c!==cl);P.tracks[ti].clips.push(cl)}}else if(free(cur,s,cl.dur,cl.id))cl.start=s}
   else if(mode==='l'){let nd=clamp(d,-o.start,o.dur-.1);if(av)nd=Math.max(nd,-o.in/cl.speed);if(free(cur,o.start+nd,o.dur-nd,cl.id)){cl.start=o.start+nd;cl.dur=o.dur-nd;if(av)cl.in=o.in+nd*cl.speed}}
   else{let nd=Math.max(.1,o.dur+d);if(av){const m=getM(cl.mediaId);if(m)nd=Math.min(nd,(m.dur-cl.in)/cl.speed)}if(free(cur,cl.start,nd,cl.id))cl.dur=nd}
   renderTL();S.dirty=1},
   up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(moved){commit();buildInsp()}else if(mode!=='m')edgePop(cl.id,mode)};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);e.preventDefault()});
+function toggleLock(ti){const t=P.tracks[ti];if(!t)return;t.locked=!t.locked;if(t.locked&&S.sel&&trackOf(S.sel)===ti)S.sel=null;commit();renderTL();buildInsp();S.dirty=1;toast(t.locked?'Layer '+(ti+1)+' locked':'Layer '+(ti+1)+' unlocked')}
 function edgePop(id,mode){const cl=findClip(id);if(!cl)return;const row=$('.row[data-ti="'+trackOf(id)+'"]');if(!row)return;
  const b=document.createElement('button');b.id='edgeBtn';b.className='cta sm';b.textContent=mode==='l'?'⇤ To video start':'To video end ⇥';
  b.style.top=(row.offsetTop+40)+'px';b.style.left=(LW+(mode==='l'?cl.start:cl.start+cl.dur)*S.pps)+'px';b.style.transform=mode==='r'?'translateX(-100%)':'none';
@@ -235,7 +244,7 @@ $('#splitB').onclick=split;$('#dupB').onclick=dupe;$('#delB').onclick=del;
 /* ---------- panels ---------- */
 function renderPanel(){const p=$('#panel');$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));let h='';
  if(S.tab==='media')h=`<button class="cta" id="imp">+ Import media</button><p class="hint">Photos, videos and audio. Tap an item to add it at the playhead.</p><div class="mg">${P.media.map(m=>`<div class="mw"><button class="mi" data-m="${m.id}">${m.thumb?`<img src="${m.thumb}" alt="">`:'<span class="ic">♪</span>'}<span>${esc(m.name)}</span><small>${m.type==='image'?'photo':fmt(m.dur).slice(0,5)}</small></button><button class="mx" data-md="${m.id}" title="Remove from project" aria-label="Remove from project">×</button></div>`).join('')}</div>`;
- else if(S.tab==='text')h=`<button class="cta" data-tp="Title">+ Add text</button><p class="hint">Styles</p><div class="pg">${Object.entries(TEXTP).map(([k,v])=>`<button class="pv" data-tp="${k}" style="color:${v.fill||'#fff'};background:${v.bo?(v.bg||'#000'):'var(--p2)'}">${k}</button>`).join('')}</div><button id="impFont">Import font file…</button><p class="hint">Urdu text works too. Pick a font that has Urdu letters, such as Noto Nastaliq Urdu.</p>`;
+ else if(S.tab==='text')h=`<button class="cta" data-tp="Plain">+ Add text</button><p class="hint">Styles</p><div class="pg">${Object.entries(TEXTP).map(([k,v])=>`<button class="pv" data-tp="${k}" style="color:${v.fill||'#fff'};background:${v.bo?(v.bg||'#000'):'var(--p2)'}">${k}</button>`).join('')}</div><button id="impFont">Import font file…</button><p class="hint">Urdu text works too. Pick a font that has Urdu letters, such as Noto Nastaliq Urdu.</p>`;
  else if(S.tab==='fx')h=`<p class="hint">Select a video or photo on the timeline, then pick a look. Fine controls are in Properties.</p><div class="pg">${Object.keys(FILTERS).map(k=>`<button class="pv" data-fx="${k}">${k}</button>`).join('')}</div>`;
  else if(S.tab==='anim'){const g=(t,s,l)=>`<div class="grp"><h5>${t}</h5><div class="pg">${l.map(([v,n])=>`<button data-an="${s}:${v}">${n}</button>`).join('')}</div></div>`;h=`<p class="hint">Select a clip, then pick. Transitions are the in and out animations at the clip edges.</p>${g('Transition in','ain',ANIMS)}${g('Transition out','aout',ANIMS)}${g('Motion while playing','mo',MOTIONS)}`}
  else h=`<h4 style="color:var(--acc)">Auto captions</h4><p class="hint">Listens to the selected clip (or the first video or audio) and adds timed text. Works offline after the first model download.</p>
@@ -297,31 +306,85 @@ async function genCaptions(){const st=t=>$('#cst').textContent=t,bar=p=>$('#cbar
    for(let i=0;i<n;i++){const ws=words.slice(i*per,(i+1)*per),t0=a+(b-a)*i/n,t1=a+(b-a)*(i+1)/n;items.push({s:ws.join(' '),a:cl.start+t0/cl.speed,d:Math.max(.2,(t1-t0)/cl.speed)})}});
   if(!items.length){st('No speech found.');$('#gen').disabled=false;return}
   const {an,...cs}=sty;const tr={id:uid(),clips:[]};P.tracks.push(tr);
-  items.forEach(it=>{const c=baseClip({type:'text',start:it.a,dur:it.d,y:.74,tx:{...TXD,size:84,b:true,...cs,s:it.s}});if(an)c.ain={t:an,d:.15};tr.clips.push(c)});
+  items.forEach(it=>{const c=baseClip({type:'text',start:it.a,dur:it.d,y:.74,tx:{...TXD,size:84,b:true,sh:true,...cs,s:it.s}});if(an)c.ain={t:an,d:.15};tr.clips.push(c)});
   commit();renderTL();S.dirty=1;bar(100);st(`Done. Added ${items.length} captions on a new layer. Edit any caption by selecting it.`)}
  catch(err){console.error(err);st('Captions failed: '+(err.message||err)+'. Check your internet connection for the first download.');bar(0)}
  $('#gen').disabled=false}
 
 /* ---------- export ---------- */
 const dims=s=>{const ar=P.w/P.h;let w,h;if(ar<1){w=s;h=s/ar}else{h=s;w=s*ar}return[Math.round(w/2)*2,Math.round(h/2)*2]};
+const NATIVE=()=>{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())};
+const nat=n=>{try{const C=window.Capacitor;return C.registerPlugin?C.registerPlugin(n):C.Plugins[n]}catch(e){return null}};
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]||'');f.readAsDataURL(blob)});
+const safeName=n=>String(n||'').replace(/[\\/:*?"<>|]+/g,'_').trim()||'AAS REELS EDITOR';
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return ''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())};
 function exportDlg(){if(!dur())return toast('Add something to the timeline first');play(false);
- modal(`<h3>Export</h3><label class="f"><b>Resolution</b><select id="xr"><option value="720">720p HD<option value="1080" selected>1080p Full HD<option value="1440">1440p 2K<option value="2160">2160p 4K</select></label><label class="f"><b>Frame rate</b><select id="xf">${[24,30,60].map(f=>`<option ${f===P.fps?'selected':''}>${f}`).join('')}</select></label><p class="hint">${IS_APP?'Saves an MP4 (H.264).':'Saves a video file.'} Rendering runs at playback speed, so keep this window open and the screen on until it finishes.</p><div class="row2"><button id="xc">Cancel</button><button class="cta" id="xg">Start export</button></div>`,()=>{
-  $('#xc').onclick=closeModal;$('#xg').onclick=()=>startExport(+$('#xr').value,+$('#xf').value)})}
-async function startExport(short,fps){const [W,H]=dims(short),c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d');
- if(IS_APP&&!(await aas.expStart(P.name))){closeModal();return}
- ensureAC();await AC.resume();const vs=c.captureStream(fps);EXPDEST.stream.getAudioTracks().forEach(t=>vs.addTrack(t));
- const types=IS_APP?['video/webm;codecs=h264,opus','video/webm;codecs=vp9,opus','video/webm']:['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=h264,opus','video/webm;codecs=vp9,opus','video/webm'],mt=types.find(t=>MediaRecorder.isTypeSupported(t));
- const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:clamp(W*H*fps*.1,4e6,6e7),audioBitsPerSecond:192000}),parts=[];let q=Promise.resolve();
- rec.ondataavailable=e=>{if(!e.data.size)return;if(IS_APP)q=q.then(async()=>aas.expChunk(await e.data.arrayBuffer()));else parts.push(e.data)};
- modal(`<h3>Exporting ${W}×${H} · ${fps} fps</h3><div class="pbar"><i id="xp"></i></div><p class="hint" id="xs">Rendering… keep this window open.</p><button id="xk">Cancel</button>`,()=>{$('#xk').onclick=()=>{if(EXP){EXP.cancel=1;S.playing=false}}});
- EXP={ctx,W,H,cancel:0,fin:0,done:async()=>{const stopped=new Promise(r=>rec.onstop=r);syncMedia(S.t,false);rec.stop();await stopped;await q;const x=EXP;EXP=null;
-   try{if(IS_APP){if(x.cancel){await aas.expFinish({cancel:true});toast('Export cancelled')}else{$('#mbody').innerHTML='<h3>Converting to MP4…</h3><p class="hint">Almost done. This can take a minute for 4K.</p>';const r=await aas.expFinish({fps});if(r.ok)toast('Exported. The folder was opened.');else{console.error(r.error);toast('Conversion failed. See console.')}}}
-   else if(!x.cancel){await saveBlob(new Blob(parts,{type:mt.split(';')[0]}),P.name+(mt.includes('mp4')?'.mp4':'.webm'))}}catch(err){toast('Export failed: '+err.message)}
-   closeModal();S.t=0;S.pb=0;S.dirty=1}};
- S.t=0;S.pb=0;S.pt0=performance.now();syncMedia(0,false);draw(ctx,W,H,0,false);rec.start(1000);S.playing=true;updUI()}
-async function saveBlob(b,name){const C=window.Capacitor;
- if(C&&C.isNativePlatform&&C.isNativePlatform()){const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)});const{Filesystem,Share}=C.Plugins;const w=await Filesystem.writeFile({path:name,data:d,directory:'DOCUMENTS'});try{await Share.share({title:name,url:w.uri})}catch(e){}toast('Saved to Documents');return}
- const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();toast('Exported')}
+ modal(`<h3>Export</h3><label class="f"><b>File name</b><input id="xn" value="AAS REELS EDITOR_${stamp()}" autocomplete="off"></label><p class="hint">The part after the underscore is your video ID. Keep it or change it. Your video is saved in the folder <b>AAS REELS EDITOR</b>${NATIVE()?' inside Movies, so it shows up in your gallery':''}.</p><label class="f"><b>Resolution</b><select id="xr"><option value="720">720p HD<option value="1080" selected>1080p Full HD<option value="1440">1440p 2K<option value="2160">2160p 4K</select></label><label class="f"><b>Frame rate</b><select id="xf">${[24,30,60].map(f=>`<option ${f===P.fps?'selected':''}>${f}`).join('')}</select></label><p class="hint">Rendering runs at playback speed. Keep the app open and the screen on until it finishes.</p><div class="row2"><button id="xc">Cancel</button><button class="cta" id="xg">Start export</button></div>`,()=>{
+  $('#xc').onclick=closeModal;$('#xg').onclick=()=>startExport(+$('#xr').value,+$('#xf').value,$('#xn').value)})}
+const MASCOT=`<svg class="mc" viewBox="0 0 160 160" aria-hidden="true"><ellipse cx="80" cy="150" rx="30" ry="6" fill="#000" opacity=".45"/>
+<g class="lines" fill="#FFD400"><rect x="2" y="64" width="28" height="4" rx="2"/><rect x="0" y="84" width="32" height="4" rx="2"/><rect x="6" y="104" width="24" height="4" rx="2"/></g>
+<g class="flag"><rect x="144" y="40" width="4" height="86" rx="2" fill="#ddd"/><path class="fl" d="M148 42h-24l8 9-8 9h24z" fill="#FF5D73"/></g>
+<g class="conf"><rect class="cf" x="18" y="0" width="7" height="11" fill="#FF5D73" style="animation-delay:0s"/><rect class="cf" x="46" y="0" width="7" height="11" fill="#7DF9FF" style="animation-delay:.35s"/><rect class="cf" x="74" y="0" width="7" height="11" fill="#FFD400" style="animation-delay:.12s"/><rect class="cf" x="100" y="0" width="7" height="11" fill="#9b7bff" style="animation-delay:.55s"/><rect class="cf" x="126" y="0" width="7" height="11" fill="#5df09a" style="animation-delay:.25s"/><rect class="cf" x="60" y="0" width="7" height="11" fill="#FF8A4C" style="animation-delay:.7s"/><rect class="cf" x="138" y="0" width="7" height="11" fill="#FF5D73" style="animation-delay:.45s"/></g>
+<g class="stars"><g transform="translate(24,34)"><path class="st" d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2z" fill="#FFF3A0"/></g><g transform="translate(138,30)"><path class="st st2" d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2z" fill="#FFF3A0"/></g><g transform="translate(130,100)"><path class="st" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5z" fill="#FFF3A0"/></g></g>
+<g class="hero"><g class="legs"><rect class="limb leg ll" x="61" y="112" width="15" height="28" rx="7"/><rect class="limb leg lr" x="85" y="112" width="15" height="28" rx="7"/></g>
+<g class="arm al"><rect class="limb" x="29" y="80" width="14" height="32" rx="7"/><circle class="hand" cx="36" cy="114" r="8"/></g>
+<g class="arm ar"><rect class="limb" x="117" y="80" width="14" height="32" rx="7"/><circle class="hand" cx="124" cy="114" r="8"/></g>
+<circle class="body" cx="80" cy="76" r="44"/><path class="tuft" d="M70 34c-1-11 8-15 15-10-3 3-2 6 4 8-7 3-14 4-19 2z"/>
+<g class="eye el"><ellipse cx="64" cy="72" rx="9" ry="11" fill="#fff"/><circle cx="66" cy="74" r="5" fill="#111"/></g><g class="eye er"><ellipse cx="96" cy="72" rx="9" ry="11" fill="#fff"/><circle cx="98" cy="74" r="5" fill="#111"/></g>
+<ellipse class="cheek" cx="50" cy="90" rx="7" ry="4"/><ellipse class="cheek" cx="110" cy="90" rx="7" ry="4"/>
+<path class="mouth m1" d="M66 94q14 13 28 0"/><path class="mouth m2" d="M63 90q17 27 34 0z"/>
+<path class="sweat" d="M122 56c4 7 7 11 7 15a7 7 0 0 1-14 0c0-4 3-8 7-15z" fill="#7DD3FC"/></g></svg>`;
+const XMSG={start:'Export started!',way:"You're on the way!",half:'Halfway there, great work!',near:"You're almost there!",done:'Done! Your video has been exported'};
+let xs='';
+function exportUI(){xs='';const m=$('#mbody');m.className='xm';
+ m.innerHTML=`<div class="xbox" id="xbox" data-s="start"><button class="xk" id="xk" aria-label="Cancel export">✕</button><b class="xpct" id="xpct">0%</b><div class="xmc">${MASCOT}</div><p class="xmsg pop" id="xmsg">${XMSG.start}</p><div class="pbar" id="xbar"><i id="xp"></i></div><div class="xacts hidden" id="xacts"></div><div class="xfoot"><svg class="lg"><use href="#logo"/></svg><div><b>AAS REELS EDITOR</b><small>Awais AI Studio</small></div></div></div>`;
+ $('#modal').classList.remove('hidden');$('#xk').onclick=()=>{if(EXP){EXP.cancel=1;S.playing=false}else closeModal()}}
+function setX(st,p,msg){const box=$('#xbox');if(!box)return;if(st!==xs){xs=st;box.dataset.s=st;const mm=$('#xmsg');mm.textContent=msg||XMSG[st];mm.classList.remove('pop');void mm.offsetWidth;mm.classList.add('pop')}
+ $('#xpct').textContent=Math.round(p)+'%';$('#xp').style.width=p+'%'}
+function xProgress(p){if(!$('#xbox'))return;setX(p<5?'start':p<40?'way':p<62?'half':'near',p)}
+function xErr(msg){const m=$('#mbody');m.className='';m.innerHTML=`<h3>Export problem</h3><p class="hint">${esc(msg)}</p><button class="cta" id="xok">OK</button>`;$('#xok').onclick=closeModal}
+function xDone(info,uri){setX('done',100);$('#xk').classList.add('hidden');$('#xbar').classList.add('hidden');const a=$('#xacts');a.classList.remove('hidden');
+ a.innerHTML=`<small class="mu">${esc(info)}</small><div class="row2"><button class="cta sm" id="xok">Close</button>${uri?'<button id="xsh">Share</button>':''}</div>`;$('#xok').onclick=closeModal;
+ if(uri)$('#xsh').onclick=async()=>{try{await nat('AasSave').share({uri,mime:'video/mp4'})}catch(e){toast('Could not open share')}}}
+async function probeMime(cands,W,H,fps){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ for(const t of cands){if(!MediaRecorder.isTypeSupported(t))continue;
+  try{const st=c.captureStream(fps),rc=new MediaRecorder(st,{mimeType:t,videoBitsPerSecond:clamp(W*H*fps*.08,3e6,4e7)});let n=0;rc.ondataavailable=e=>{n+=e.data.size};
+   const stopped=new Promise(res=>rc.onstop=res);rc.start(150);const t0=performance.now();
+   while(performance.now()-t0<650){x.fillStyle='hsl('+(performance.now()/4%360)+',60%,45%)';x.fillRect(0,0,W,H);await new Promise(r=>requestAnimationFrame(r))}
+   try{rc.requestData()}catch(e){}rc.stop();await stopped;st.getTracks().forEach(k=>k.stop());if(n>0)return t}catch(e){}}
+ return null}
+async function startExport(short,fps,rawName){const [W,H]=dims(short),name=safeName(rawName),keep=S.t;
+ if(IS_APP&&!(await aas.expStart(name))){closeModal();return}
+ exportUI();setX('start',0,'Getting ready…');
+ const cands=IS_APP?['video/webm;codecs=h264,opus','video/webm;codecs=vp9,opus','video/webm']:['video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ const mt=await probeMime(cands,W,H,fps);
+ if(!mt){if(IS_APP)await aas.expFinish({cancel:true});xErr('This device could not start the video encoder at '+W+'×'+H+'. Please try a lower resolution such as 720p.');return}
+ const ext=mt.includes('mp4')?'.mp4':'.webm',fname=name+ext,mime=mt.split(';')[0];let sink=null,pl=null;
+ if(!IS_APP&&NATIVE()){pl=nat('AasSave');if(pl){try{await pl.begin({name:fname,mime});sink='native'}catch(e){sink=null}}}
+ ensureAC();try{await AC.resume()}catch(e){}
+ const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d'),vs=c.captureStream(fps);
+ const osc=AC.createOscillator(),og=AC.createGain();og.gain.value=0;osc.connect(og);og.connect(EXPDEST);osc.start();
+ EXPDEST.stream.getAudioTracks().forEach(t=>vs.addTrack(t));
+ let wl=null;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:clamp(W*H*fps*.1,4e6,6e7),audioBitsPerSecond:192000}),parts=[];let q=Promise.resolve(),total=0,werr=null;
+ rec.ondataavailable=e=>{if(!e.data.size)return;total+=e.data.size;
+  if(IS_APP)q=q.then(async()=>aas.expChunk(await e.data.arrayBuffer())).catch(x=>werr=x);
+  else if(sink==='native')q=q.then(async()=>pl.append({data:await b64(e.data)})).catch(x=>werr=x);
+  else parts.push(e.data)};
+ EXP={ctx,W,H,cancel:0,fin:0,done:async()=>{const x=EXP;S.playing=false;syncMedia(S.t,false);
+   try{try{rec.requestData()}catch(e){}const stopped=new Promise(r=>rec.onstop=r);rec.stop();await stopped;await q}catch(e){}
+   try{osc.stop()}catch(e){}try{wl&&wl.release()}catch(e){}EXP=null;S.t=keep;S.pb=keep;S.dirty=1;updUI();
+   try{
+    if(x.cancel){if(IS_APP)await aas.expFinish({cancel:true});else if(sink==='native')await pl.abort();closeModal();toast('Export cancelled');return}
+    if(!total||werr){if(sink==='native')await pl.abort();if(IS_APP)await aas.expFinish({cancel:true});xErr(werr?'Saving failed: '+(werr.message||werr):'No video data was produced. Please try 720p or export again.');return}
+    if(IS_APP){setX('near',99,'Converting to MP4…');const r=await aas.expFinish({fps});if(r.ok)xDone('Saved as MP4. Its folder was opened.');else{console.error(r.error);xErr('Conversion failed. '+(r.error||''))}}
+    else if(sink==='native'){const r=await pl.finish();xDone('Saved in Movies / AAS REELS EDITOR',r&&r.uri)}
+    else{const where=await saveBlob(new Blob(parts,{type:mime}),fname);xDone(where)}
+   }catch(err){xErr('Export failed: '+(err.message||err))}}};
+ S.t=0;S.pb=0;S.pt0=performance.now();syncMedia(0,false);draw(ctx,W,H,0,false,false);rec.start(1000);S.playing=true;updUI()}
+async function saveBlob(b,name){
+ if(NATIVE()){const C=window.Capacitor,{Filesystem}=C.Plugins,d=await b64(b);await Filesystem.writeFile({path:'AAS REELS EDITOR/'+name,data:d,directory:'DOCUMENTS',recursive:true});return 'Saved in Documents / AAS REELS EDITOR'}
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();return 'Saved to your downloads as '+name}
 
 /* ---------- wiring ---------- */
 $('#back').onclick=()=>{play(false);saveNow();showHome()};
